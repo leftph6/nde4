@@ -1,0 +1,170 @@
+\documentclass[12pt,a4paper,fontset=fandol]{ctexart}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{siunitx}
+\usepackage{listings}
+\geometry{margin=2.2cm}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible
+}
+
+\title{二维椭圆方程有限体积法实验报告（第四次作业）}
+\author{马圣宇\quad 10230224}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{问题描述}
+区域 $\Omega=[0,1]^2$，方程与边界条件为
+\[
+\Delta u + 2\pi^2 u = 2\pi^2xy,\quad (x,y)\in\Omega,
+\]
+\[
+u(0,y)=\cos(\pi y),\quad u(x,0)=\cos(\pi x),
+\]
+\[
+\partial_x u(1,y)=y,\quad \partial_y u(x,1)=x.
+\]
+精确解：
+\[
+u_*(x,y)=xy+\cos(\pi x)\cos(\pi y).
+\]
+
+\section{题1：右上顶点离散格式与系数矩阵元素}
+在均匀网格 $h_1=h_2=h=1/N$ 上，内部点使用五点格式：
+\[
+\frac{u_{i+1,j}-2u_{i,j}+u_{i-1,j}}{h^2}
++\frac{u_{i,j+1}-2u_{i,j}+u_{i,j-1}}{h^2}
++2\pi^2u_{i,j}=2\pi^2x_iy_j.
+\]
+右边界与上边界分别采用二阶单边差分：
+\[
+\frac{3u_{N,j}-4u_{N-1,j}+u_{N-2,j}}{2h}=y_j,\quad
+\frac{3u_{i,N}-4u_{i,N-1}+u_{i,N-2}}{2h}=x_i.
+\]
+
+右上角 $(i,j)=(N,N)$ 处，用 PDE 加幽灵点消去。由边界条件得到
+\[
+u_{N+1,N}=u_{N-1,N}+2hy_N,\quad
+u_{N,N+1}=u_{N,N-1}+2hx_N.
+\]
+代入角点五点离散后得
+\[
+\Bigl(-\frac{4}{h^2}+2\pi^2\Bigr)u_{N,N}
++\frac{2}{h^2}u_{N-1,N}
++\frac{2}{h^2}u_{N,N-1}
+=2\pi^2x_Ny_N-\frac{2y_N}{h}-\frac{2x_N}{h}.
+\]
+因此角点行非零元为
+\[
+A_{(N,N),(N,N)}=-\frac{4}{h^2}+2\pi^2,\;
+A_{(N,N),(N-1,N)}=\frac{2}{h^2},\;
+A_{(N,N),(N,N-1)}=\frac{2}{h^2}.
+\]
+右端分量为
+\[
+b_{(N,N)}=2\pi^2x_Ny_N-\frac{2y_N}{h}-\frac{2x_N}{h}.
+\]
+
+\section{题2：一般上边界条件 $\partial_yu(x,1)+\beta_2u(x,1)=g_2(x)$}
+本次题图给定 $g_2(x)=x$。若按一般形式写，上边界二阶离散为
+\[
+\frac{3u_{i,N}-4u_{i,N-1}+u_{i,N-2}}{2h}+\beta_2u_{i,N}=g_2(x_i).
+\]
+其系数与右端分别为：
+\[
+A_{(i,N),(i,N)}=\frac{3}{2h}+\beta_2,\quad
+A_{(i,N),(i,N-1)}=-\frac{4}{2h},\quad
+A_{(i,N),(i,N-2)}=\frac{1}{2h},\quad
+b_{(i,N)}=g_2(x_i).
+\]
+本题取 $\beta_2=0,\ g_2(x)=x$，即退化为 Neumann 条件。
+
+\section{题3：用 cputime 比较普通矩阵与稀疏矩阵}
+程序使用 \texttt{cputime} 计时，$N=50:30:200$。由于普通全矩阵在大网格下内存需求过高（例如 $N=200$ 对应未知量 $40000$，全矩阵约 \SI{12.8}{GB} 级别），普通矩阵仅在可行网格完成计时，结果如下。
+
+\begin{table}[H]
+\centering
+\caption{题3：CPU 时间对比（单位：秒）}
+\begin{tabular}{ccccc}
+\toprule
+$N$ & $h$ & 普通矩阵 & 稀疏矩阵 & 加速比（普通/稀疏） \\
+\midrule
+50  & 0.02000 & 2.2300 & 0.1600 & 13.9375 \\
+80  & 0.01250 & 13.5700 & 0.0700 & 193.8571 \\
+110 & 0.00909 & N/A & 0.2100 & N/A \\
+140 & 0.00714 & N/A & 0.4900 & N/A \\
+170 & 0.00588 & N/A & 0.9300 & N/A \\
+200 & 0.00500 & N/A & 1.6900 & N/A \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{task3_cputime_loglog.png}
+  \caption{题3：CPU 时间与步长关系（\texttt{cputime}）}
+\end{figure}
+
+\section{题4：误差与网格步长关系}
+误差范数取
+\[
+\|e_h\|_{0,h}=\left(h^2\sum_{i=0}^{N}\sum_{j=0}^{N}(u_{i,j}-u_*(x_i,y_j))^2\right)^{1/2}.
+\]
+数值结果如下。
+
+\begin{table}[H]
+\centering
+\caption{题4：误差与经验阶}
+\begin{tabular}{cccc}
+\toprule
+$N$ & $h$ & $\|e_h\|_{0,h}$ & 经验阶 \\
+\midrule
+50  & 0.02000 & $2.52786617\times10^{-4}$ & -- \\
+80  & 0.01250 & $1.07888796\times10^{-4}$ & 1.8116 \\
+110 & 0.00909 & $5.92452541\times10^{-5}$ & 1.8823 \\
+140 & 0.00714 & $3.73410300\times10^{-5}$ & 1.9140 \\
+170 & 0.00588 & $2.56602014\times10^{-5}$ & 1.9322 \\
+200 & 0.00500 & $1.87089329\times10^{-5}$ & 1.9440 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{task4_error_loglog.png}
+  \caption{题4：误差与步长关系（\texttt{loglog}）}
+\end{figure}
+
+可见经验阶逐步逼近 2，说明该离散格式整体达到二阶精度。
+
+\section{题5：$h=0.02$ 时误差曲面}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.78\textwidth]{task5_error_surface_h002.png}
+  \caption{题5：$h=0.02$ 时 $u_h-u_*$ 的网格节点误差曲面}
+\end{figure}
+
+\section{程序清单}
+\subsection*{run\_hw4\_fvm2d.m}
+\lstinputlisting{run_hw4_fvm2d.m}
+
+\subsection*{build\_fvm2d\_system.m}
+\lstinputlisting{build_fvm2d_system.m}
+
+\subsection*{solve\_fvm2d\_case.m}
+\lstinputlisting{solve_fvm2d_case.m}
+
+\subsection*{exact\_u.m 与 rhs\_f.m}
+\lstinputlisting{exact_u.m}
+\lstinputlisting{rhs_f.m}
+
+\end{document}
